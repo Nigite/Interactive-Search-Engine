@@ -302,3 +302,304 @@ function bindSearchInput(inputId, clearId, targetName, kbdHintId = null) {
   });
 }
 
+/* SEARCH EXECUTION & SERP */
+
+async function executeSearch(query) {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    resetSearchHome();
+    return;
+  }
+
+  document.getElementById("homeSearchInput").value = trimmed;
+  document.getElementById("headerSearchInput").value = trimmed;
+  document.getElementById("homeClearBtn").hidden = false;
+  document.getElementById("headerClearBtn").hidden = false;
+  document.getElementById("homeKbdHint").hidden = true;
+  hideAutocomplete();
+
+  state.inResultsMode = true;
+  state.selectedSerpCategory = "All";
+  switchView("search");
+  document.getElementById("searchHome").hidden = true;
+  document.getElementById("searchResultsPage").hidden = false;
+  window.scrollTo({ top: 0, behavior: "instant" });
+
+  try {
+    const data = await apiGet(`/api/search?q=${encodeURIComponent(trimmed)}&limit=15`);
+    state.lastSearchData = data;
+    state.activeTerms = data.tokens || [];
+    renderSerpView();
+  } catch (err) {
+    document.getElementById("resultsList").innerHTML =
+      `<div class="empty-state">Unable to reach the search server. Make sure <code>app.py</code> is running.</div>`;
+    document.getElementById("serpSidebar").hidden = true;
+  }
+}
+
+function renderSerpView() {
+  const data = state.lastSearchData;
+  if (!data) return;
+
+  const allResults = data.results || [];
+  renderSerpCategoryTabs(allResults);
+  renderAutocorrectBanner(data.autocorrect);
+
+  const filtered =
+    state.selectedSerpCategory === "All"
+      ? allResults
+      : allResults.filter((r) => r.category === state.selectedSerpCategory);
+
+  const meta = document.getElementById("resultsMeta");
+  meta.textContent = `${filtered.length} ${
+    filtered.length === 1 ? "result" : "results"
+  } (${data.elapsed_ms} ms)`;
+
+  renderSerpResults(filtered, data);
+  renderKnowledgeSidebar(filtered, data);
+}
+
+function renderSerpCategoryTabs(results) {
+  const strip = document.getElementById("serpCategoryTabs");
+  const counts = new Map();
+  results.forEach((r) => {
+    counts.set(r.category, (counts.get(r.category) || 0) + 1);
+  });
+
+  const tabs = [["All", results.length], ...Array.from(counts.entries())];
+  strip.innerHTML = tabs
+    .map(
+      ([cat, count]) => `
+        <button class="serp-tab ${cat === state.selectedSerpCategory ? "active" : ""}" data-serp-cat="${escapeHtml(cat)}" type="button">
+          ${escapeHtml(cat)} <span class="tab-count">${count}</span>
+        </button>`
+    )
+    .join("");
+
+  strip.querySelectorAll(".serp-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedSerpCategory = btn.dataset.serpCat;
+      renderSerpView();
+    });
+  });
+}
+
+function renderAutocorrectBanner(info) {
+  const banner = document.getElementById("autocorrectBanner");
+  if (!info || !info.has_correction) {
+    banner.hidden = true;
+    banner.innerHTML = "";
+    return;
+  }
+
+  const changedPills = (info.tokens || [])
+    .filter((t) => !t.known && t.distance !== null)
+    .map(
+      (t) =>
+        `<span class="dym-pill">${escapeHtml(t.original)} &rarr; ${escapeHtml(
+          t.corrected
+        )} (d=${t.distance})</span>`
+    )
+    .join(" ");
+
+  banner.innerHTML = `
+    <span>Did you mean</span>
+    <button class="dym-btn" id="didYouMeanBtn" type="button">${escapeHtml(
+      info.suggested_query
+    )}</button>
+    <span>?</span>
+    ${changedPills}
+  `;
+  banner.hidden = false;
+
+  document.getElementById("didYouMeanBtn").addEventListener("click", () => {
+    executeSearch(info.suggested_query);
+  });
+}
+
+function renderSerpResults(results, data) {
+  const list = document.getElementById("resultsList");
+  if (results.length === 0) {
+    const suggestion =
+      data.autocorrect && data.autocorrect.has_correction
+        ? ` Try <button class="link-btn" id="emptySuggestionBtn" type="button">${escapeHtml(
+            data.autocorrect.suggested_query
+          )}</button> instead.`
+        : " Try a broader keyword or browse the Library.";
+    list.innerHTML = `<div class="empty-state">No documents matched <strong>${escapeHtml(
+      data.query
+    )}</strong>.${suggestion}</div>`;
+    const btn = document.getElementById("emptySuggestionBtn");
+    if (btn) {
+      btn.addEventListener("click", () => executeSearch(data.autocorrect.suggested_query));
+    }
+    return;
+  }
+
+  list.innerHTML = results
+    .map((item) => {
+      const docCode = item.filename.slice(0, 5).replace("doc", "#");
+      const rows = (item.breakdown || [])
+        .map(
+          (b) => `
+          <tr>
+            <td class="mono">${escapeHtml(b.term)}</td>
+            <td class="mono">${b.count}</td>
+            <td class="mono">${b.tf}</td>
+            <td class="mono">${b.df}</td>
+            <td class="mono">${b.idf}</td>
+            <td class="mono">${b.title_match ? `+${b.title_boost}` : "—"}</td>
+            <td class="mono"><strong>${b.term_score}</strong></td>
+          </tr>`
+        )
+        .join("");
+
+      return `
+        <article class="serp-result">
+          <div class="serp-breadcrumb">
+            <span class="serp-favicon">${escapeHtml(docCode)}</span>
+            <div class="serp-url-stack">
+              <span class="serp-site">${escapeHtml(item.category)}</span>
+              <span class="serp-path">lexicon.local &rsaquo; docs &rsaquo; ${escapeHtml(item.filename)}</span>
+            </div>
+          </div>
+
+          <button class="serp-title" data-doc-id="${item.doc_id}" type="button">
+            ${highlightTerms(item.title, item.matched_terms)}
+          </button>
+
+          <p class="serp-snippet">${highlightTerms(item.snippet, item.matched_terms)}</p>
+
+          <div class="serp-meta-foot">
+            <span class="serp-score">TF-IDF ${item.score.toFixed(4)}</span>
+            <span class="dot">&middot;</span>
+            <span>${escapeHtml(item.match_coverage)} terms</span>
+            <span class="dot">&middot;</span>
+            <span>${item.word_count} words</span>
+            <span class="dot">&middot;</span>
+            <button class="text-action toggle-breakdown" type="button" data-target="bd-${item.doc_id}">
+              Score breakdown
+            </button>
+          </div>
+
+          <div id="bd-${item.doc_id}" class="breakdown-box" hidden>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Term</th>
+                  <th>Count</th>
+                  <th>TF</th>
+                  <th>DF</th>
+                  <th>IDF</th>
+                  <th>Title Boost</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </article>`;
+    })
+    .join("");
+
+  list.querySelectorAll("[data-doc-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openDocumentModal(Number(btn.dataset.docId), data.tokens || []);
+    });
+  });
+
+  list.querySelectorAll(".toggle-breakdown").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const box = document.getElementById(btn.dataset.target);
+      const isHidden = box.hidden;
+      box.hidden = !isHidden;
+      btn.textContent = isHidden ? "Hide breakdown" : "Score breakdown";
+    });
+  });
+}
+
+function renderKnowledgeSidebar(results, data) {
+  const sidebar = document.getElementById("serpSidebar");
+  if (results.length === 0) {
+    sidebar.hidden = true;
+    sidebar.innerHTML = "";
+    return;
+  }
+
+  const top = results[0];
+  const [matchedStr, totalStr] = String(top.match_coverage).split("/");
+  const coveragePct =
+    Number(totalStr) > 0 ? Math.round((Number(matchedStr) / Number(totalStr)) * 100) : 100;
+
+  // Collect unique query term DF/IDF stats from result breakdowns
+  const termMap = new Map();
+  results.forEach((r) => {
+    (r.breakdown || []).forEach((b) => {
+      if (!termMap.has(b.term)) {
+        termMap.set(b.term, { df: b.df, idf: b.idf });
+      }
+    });
+  });
+
+  const insightsHtml = Array.from(termMap.entries())
+    .map(
+      ([term, info]) => `
+        <div class="term-insight-row">
+          <button class="term-insight-btn" data-inspect-term="${escapeHtml(term)}" type="button">${escapeHtml(term)}</button>
+          <span class="term-insight-meta">df=${info.df} &middot; idf=${info.idf}</span>
+        </div>`
+    )
+    .join("");
+
+  sidebar.innerHTML = `
+    <div class="knowledge-card">
+      <div class="kc-eyebrow">
+        <span>Top Match</span>
+        <span class="mono">${escapeHtml(top.filename.slice(0, 5))}</span>
+      </div>
+      <h3 class="kc-title">${escapeHtml(top.title)}</h3>
+      <p class="kc-excerpt">${highlightTerms(top.snippet, top.matched_terms)}</p>
+
+      <div class="kc-stats">
+        <div class="kc-stat">
+          <span class="kc-stat-label">TF-IDF Score</span>
+          <span class="kc-stat-val">${top.score.toFixed(4)}</span>
+        </div>
+        <div class="kc-stat">
+          <span class="kc-stat-label">Term Coverage</span>
+          <span class="kc-stat-val">${escapeHtml(top.match_coverage)} (${coveragePct}%)</span>
+        </div>
+      </div>
+
+      <div class="coverage-bar" aria-hidden="true">
+        <div class="coverage-fill" style="width:${coveragePct}%"></div>
+      </div>
+
+      <button class="kc-cta" id="kcOpenTopBtn" type="button">Open full document</button>
+    </div>
+
+    ${
+      insightsHtml
+        ? `
+      <div class="knowledge-card">
+        <div class="kc-eyebrow">
+          <span>Query Terms</span>
+          <span>Click to inspect</span>
+        </div>
+        <div class="term-insight-list">${insightsHtml}</div>
+      </div>`
+        : ""
+    }
+  `;
+
+  sidebar.hidden = false;
+
+  document.getElementById("kcOpenTopBtn").addEventListener("click", () => {
+    openDocumentModal(top.doc_id, data.tokens || []);
+  });
+
+  sidebar.querySelectorAll("[data-inspect-term]").forEach((btn) => {
+    btn.addEventListener("click", () => jumpToLabTerm(btn.dataset.inspectTerm));
+  });
+}
+
