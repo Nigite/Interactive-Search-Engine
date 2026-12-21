@@ -1,4 +1,3 @@
-
 import argparse
 import json
 import mimetypes
@@ -46,14 +45,16 @@ class SearchRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "File not found"}, status=404)
             return
 
-        content_type, _ = mimetypes.guess_type(filepath)
-        if content_type is None:
-            content_type = "application/octet-stream"
-        if content_type.startswith("text/") or content_type in (
-            "application/javascript",
-            "application/json",
-        ):
-            content_type += "; charset=utf-8"
+        if filename.endswith(".js"):
+            content_type = "application/javascript; charset=utf-8"
+        elif filename.endswith(".css"):
+            content_type = "text/css; charset=utf-8"
+        elif filename.endswith(".html"):
+            content_type = "text/html; charset=utf-8"
+        else:
+            content_type, _ = mimetypes.guess_type(filepath)
+            if content_type is None:
+                content_type = "application/octet-stream"
 
         with open(filepath, "rb") as handle:
             data = handle.read()
@@ -151,10 +152,19 @@ class SearchRequestHandler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run the Lexicon DSA Search Engine GUI."
+        description="Run the SiftLab DSA Search Engine GUI."
     )
-    parser.add_argument("--host", default="127.0.0.1", help="Host address to bind")
-    parser.add_argument("--port", type=int, default=8000, help="Port number to bind")
+    parser.add_argument(
+        "--host",
+        default=os.environ.get("HOST", "127.0.0.1"),
+        help="Host address to bind",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("PORT", "8000")),
+        help="Port number to bind",
+    )
     parser.add_argument(
         "--no-browser",
         action="store_true",
@@ -167,7 +177,7 @@ def main():
     url = f"http://{args.host}:{args.port}"
 
     print("=" * 56)
-    print("  Lexicon — DSA Final Project Search Engine")
+    print("  SiftLab — DSA Final Project Search Engine")
     print("=" * 56)
     print(f"  Indexed documents : {stats['documents']}")
     print(f"  Total words       : {stats['total_tokens']}")

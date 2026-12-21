@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<<<<<<< HEAD
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -283,4 +284,301 @@
 
   <script src="/app.js"></script>
 </body>
+=======
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SiftLab — Search Engine</title>
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+
+<body>
+    <!-- ==================== TOP BAR ==================== -->
+    <header class="topbar" id="topbar">
+        <div class="topbar-inner">
+            <div class="topbar-left">
+                <button class="brand" id="brandHome" type="button" aria-label="Go to SiftLab home">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <path d="m20 20-3.5-3.5"></path>
+                        </svg>
+                    </span>
+                    <span class="brand-wordmark">Sift<span class="brand-accent">Lab</span></span>
+                </button>
+
+                <!-- Compact search bar shown when viewing results or other tabs -->
+                <form id="headerSearchForm" class="header-search-form" autocomplete="off" role="search" hidden>
+                    <div class="search-pill search-pill-sm">
+                        <span class="pill-icon" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <path d="m20 20-3.5-3.5"></path>
+                            </svg>
+                        </span>
+                        <input id="headerSearchInput" type="text" placeholder="Search CS documents..."
+                            aria-label="Search documents" aria-autocomplete="list" aria-controls="headerAutocomplete"
+                            aria-expanded="false" />
+                        <button id="headerClearBtn" class="pill-clear" type="button" aria-label="Clear search" hidden>
+                            &times;
+                        </button>
+                        <button class="pill-submit-icon" type="submit" aria-label="Run search">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M5 12h14"></path>
+                                <path d="m13 6 6 6-6 6"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="headerAutocomplete" class="ac-panel" role="listbox" hidden></div>
+                </form>
+            </div>
+
+            <div class="topbar-right">
+                <nav class="nav-links" aria-label="Primary">
+                    <button class="nav-link active" data-view="search" type="button">Search</button>
+                    <button class="nav-link" data-view="library" type="button">Library</button>
+                </nav>
+
+                <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle color theme"
+                    title="Toggle light/dark mode">
+                    <svg id="iconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
+                    </svg>
+                    <svg id="iconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path
+                            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN ==================== -->
+    <main class="main-wrap">
+        <!-- ==================== SEARCH VIEW ==================== -->
+        <section id="view-search" class="view">
+            <!-- Centered Search Home -->
+            <div id="searchHome" class="search-home">
+                <div class="hero-wordmark-block">
+                    <h1 class="hero-wordmark">Sift<span class="brand-accent">Lab</span></h1>
+                    <p class="hero-subtitle">Fast, transparent search across different computer science sources.</p>
+                </div>
+
+                <form id="homeSearchForm" class="home-search-form" autocomplete="off" role="search">
+                    <div class="search-pill search-pill-lg">
+                        <span class="pill-icon" aria-hidden="true">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <path d="m20 20-3.5-3.5"></path>
+                            </svg>
+                        </span>
+                        <input id="homeSearchInput" type="text" placeholder="Search algorithms, memory, networking..."
+                            aria-label="Search documents" aria-autocomplete="list" aria-controls="homeAutocomplete"
+                            aria-expanded="false" />
+                        <kbd class="kbd-hint" id="homeKbdHint" title="Press / to focus">/</kbd>
+                        <button id="homeClearBtn" class="pill-clear" type="button" aria-label="Clear search" hidden>
+                            &times;
+                        </button>
+                        <button class="pill-submit-btn" type="submit">Search</button>
+                    </div>
+                    <div id="homeAutocomplete" class="ac-panel" role="listbox" hidden></div>
+                </form>
+
+                <div class="home-chips">
+                    <span class="chips-label">Popular</span>
+                    <button class="query-chip" data-query="dijkstra" type="button">dijkstra</button>
+                    <button class="query-chip" data-query="binary search" type="button">binary search</button>
+                    <button class="query-chip" data-query="cache memory" type="button">cache memory</button>
+                    <button class="query-chip" data-query="inverted index" type="button">inverted index</button>
+                    <button class="query-chip" data-query="microcontroller" type="button">microcontroller</button>
+                    <button class="query-chip query-chip-typo" data-query="netwrok" type="button"
+                        title="Try autocorrect">netwrok</button>
+                </div>
+
+                <footer class="home-footer">
+                    <div class="footer-stats">
+                        <span><strong id="statDocs">30</strong> documents</span>
+                        <span class="dot">&middot;</span>
+                        <span><strong id="statTokens">2,855</strong> words</span>
+                        <span class="dot">&middot;</span>
+                        <span><strong id="statVocab">1,164</strong> unique terms</span>
+                        <span class="dot">&middot;</span>
+                        <span>indexed in <strong id="statBuild">—</strong></span>
+                    </div>
+                    <div class="footer-links">
+                        <button class="footer-link" data-jump-view="library" type="button">Browse Library</button>
+                        <button class="footer-link" data-jump-view="lab" type="button">Algorithm Lab</button>
+                        <button class="footer-link" data-jump-view="tests" type="button">Standard Tests</button>
+                    </div>
+                </footer>
+            </div>
+
+            <!-- Proper Search Results Page -->
+            <div id="searchResultsPage" class="serp-page" hidden>
+                <div class="serp-filter-strip">
+                    <div class="serp-filter-inner" id="serpCategoryTabs"></div>
+                </div>
+
+                <div class="serp-grid">
+                    <div class="serp-main">
+                        <div id="resultsMeta" class="serp-meta"></div>
+                        <div id="autocorrectBanner" class="did-you-mean" hidden></div>
+                        <div id="resultsList" class="serp-list"></div>
+                    </div>
+
+                    <aside id="serpSidebar" class="serp-sidebar" aria-label="Top match summary" hidden></aside>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== LIBRARY VIEW ==================== -->
+        <section id="view-library" class="view page-container" hidden>
+            <div class="page-head">
+                <h2>Document Library</h2>
+                <p>Browse all text files indexed across different sources.</p>
+            </div>
+            <div class="filter-row" id="categoryFilters"></div>
+            <div class="library-grid" id="libraryGrid"></div>
+        </section>
+
+        <!-- ==================== ALGORITHM LAB VIEW ==================== -->
+        <section id="view-lab" class="view page-container" hidden>
+            <div class="page-head">
+                <h2>Algorithm Lab</h2>
+                <p>Inspect the live from-scratch data structures behind every search query.</p>
+            </div>
+
+            <div class="health-grid" id="hashHealthGrid"></div>
+
+            <div class="lab-subtabs" role="tablist">
+                <button class="lab-subtab active" data-lab="trie" type="button" role="tab">Trie Prefix Tree</button>
+                <button class="lab-subtab" data-lab="index" type="button" role="tab">Inverted Index</button>
+                <button class="lab-subtab" data-lab="lev" type="button" role="tab">Levenshtein DP Matrix</button>
+            </div>
+
+            <div class="lab-panel card" id="lab-trie">
+                <div class="lab-controls">
+                    <div>
+                        <h3>Trie Prefix Traversal</h3>
+                        <p class="muted">Walks character by character in <code>O(L)</code> time and ranks completions by
+                            corpus frequency.</p>
+                    </div>
+                    <div class="inline-form">
+                        <input id="trieInput" class="text-input mono" type="text" value="alg"
+                            placeholder="Type prefix..." aria-label="Trie prefix" />
+                        <button id="trieRunBtn" class="btn-secondary" type="button">Trace</button>
+                    </div>
+                </div>
+                <div class="quick-inline">
+                    <button class="mini-chip" data-trie="alg" type="button">alg</button>
+                    <button class="mini-chip" data-trie="bin" type="button">bin</button>
+                    <button class="mini-chip" data-trie="net" type="button">net</button>
+                    <button class="mini-chip" data-trie="mem" type="button">mem</button>
+                </div>
+                <div id="trieOutput" class="lab-output"></div>
+            </div>
+
+            <div class="lab-panel card" id="lab-index" hidden>
+                <div class="lab-controls">
+                    <div>
+                        <h3>Inverted Index Posting List</h3>
+                        <p class="muted">Backed by a custom 64-bit FNV-1a HashTable with separate chaining.</p>
+                    </div>
+                    <div class="inline-form">
+                        <input id="termInput" class="text-input mono" type="text" value="dijkstra"
+                            placeholder="Enter term..." aria-label="Index term" />
+                        <button id="termRunBtn" class="btn-secondary" type="button">Lookup</button>
+                    </div>
+                </div>
+                <div class="quick-inline">
+                    <button class="mini-chip" data-term="dijkstra" type="button">dijkstra</button>
+                    <button class="mini-chip" data-term="binary" type="button">binary</button>
+                    <button class="mini-chip" data-term="cache" type="button">cache</button>
+                    <button class="mini-chip" data-term="inverted" type="button">inverted</button>
+                    <button class="mini-chip" data-term="microcontroller" type="button">microcontroller</button>
+                </div>
+                <div id="termOutput" class="lab-output"></div>
+            </div>
+
+            <div class="lab-panel card" id="lab-lev" hidden>
+                <div class="lab-controls">
+                    <div>
+                        <h3>Levenshtein Edit Distance Matrix</h3>
+                        <p class="muted">Insertion, deletion, and substitution each cost 1. Highlighted cells trace one
+                            optimal edit path.</p>
+                    </div>
+                    <div class="inline-form">
+                        <input id="levSource" class="text-input mono small-input" type="text" value="netwrok"
+                            aria-label="Source word" />
+                        <span class="arrow-sep" aria-hidden="true">&rarr;</span>
+                        <input id="levTarget" class="text-input mono small-input" type="text" value="network"
+                            aria-label="Target word" />
+                        <button id="levRunBtn" class="btn-secondary" type="button">Compute</button>
+                    </div>
+                </div>
+                <div class="quick-inline">
+                    <button class="mini-chip" data-leva="netwrok" data-levb="network" type="button">netwrok &rarr;
+                        network</button>
+                    <button class="mini-chip" data-leva="algoritm" data-levb="algorithm" type="button">algoritm &rarr;
+                        algorithm</button>
+                    <button class="mini-chip" data-leva="dijksta" data-levb="dijkstra" type="button">dijksta &rarr;
+                        dijkstra</button>
+                    <button class="mini-chip" data-leva="databse" data-levb="database" type="button">databse &rarr;
+                        database</button>
+                </div>
+                <div id="levOutput" class="lab-output"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TEST CASES VIEW ==================== -->
+        <section id="view-tests" class="view page-container" hidden>
+            <div class="page-head row-head">
+                <div>
+                    <h2>Standard Test Cases</h2>
+                    <p>Live verification against <code>dataset/STANDARD_TEST_CASES.md</code>.</p>
+                </div>
+                <button id="rerunTestsBtn" class="btn-primary" type="button">Re-run all checks</button>
+            </div>
+            <div id="testsSummary" class="tests-summary"></div>
+            <div id="testsOutput" class="tests-output"></div>
+        </section>
+    </main>
+
+    <!-- ==================== DOCUMENT READER MODAL ==================== -->
+    <div id="docModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+        <div class="modal-card">
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <div class="modal-breadcrumb">
+                        <span id="modalCategory" class="badge"></span>
+                        <span class="dot">&middot;</span>
+                        <span id="modalFilename" class="mono muted-sm"></span>
+                        <span class="dot">&middot;</span>
+                        <span id="modalWords" class="muted-sm"></span>
+                    </div>
+                    <h3 id="modalTitle"></h3>
+                </div>
+                <div class="modal-head-actions">
+                    <button id="modalCopyBtn" class="btn-ghost-sm" type="button">Copy</button>
+                    <button id="modalClose" class="icon-btn" type="button"
+                        aria-label="Close document reader">&times;</button>
+                </div>
+            </div>
+            <div id="modalBody" class="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+
+>>>>>>> 8f01882 (Fixed some typos and constructed the frontend side of the system)
 </html>
