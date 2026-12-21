@@ -1,0 +1,55 @@
+"use strict";
+
+const state = {
+  activeView: "search",
+  inResultsMode: false,
+  lastSearchData: null,
+  selectedSerpCategory: "All",
+  activeTerms: [],
+  acTarget: null,
+  acIndex: -1,
+  acItems: [],
+  acContext: "",
+  acTimer: null,
+  documents: [],
+  selectedCategory: "All",
+  testsLoaded: false,
+  labLoaded: false,
+  currentModalText: "",
+};
+
+const SEARCH_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>`;
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function highlightTerms(text, terms) {
+  const safe = escapeHtml(text);
+  const cleanTerms = Array.from(
+    new Set((terms || []).map((t) => t.toLowerCase()).filter(Boolean))
+  );
+  if (cleanTerms.length === 0) return safe;
+
+  const pattern = cleanTerms
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegex)
+    .join("|");
+  const regex = new RegExp(`\\b(${pattern})\\b`, "gi");
+  return safe.replace(regex, "<mark>$1</mark>");
+}
+
+async function apiGet(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+  return res.json();
+}
