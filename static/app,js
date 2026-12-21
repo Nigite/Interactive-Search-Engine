@@ -53,3 +53,97 @@ async function apiGet(url) {
   if (!res.ok) throw new Error(`Request failed: ${res.status}`);
   return res.json();
 }
+
+/* THEME */
+
+function initTheme() {
+  const saved = localStorage.getItem("lexicon-theme");
+  applyTheme(saved === "dark" ? "dark" : "light");
+
+  document.getElementById("themeToggle").addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    applyTheme(isDark ? "light" : "dark");
+  });
+}
+
+function applyTheme(theme) {
+  if (theme === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+    document.getElementById("iconMoon").hidden = true;
+    document.getElementById("iconSun").hidden = false;
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+    document.getElementById("iconMoon").hidden = false;
+    document.getElementById("iconSun").hidden = true;
+  }
+  localStorage.setItem("lexicon-theme", theme);
+}
+
+/* NAVIGATION & CHROME */
+
+function syncHeaderChrome() {
+  const topbar = document.getElementById("topbar");
+  const headerForm = document.getElementById("headerSearchForm");
+  const showHeaderSearch = state.activeView !== "search" || state.inResultsMode;
+  headerForm.hidden = !showHeaderSearch;
+  topbar.classList.toggle("bordered", showHeaderSearch);
+}
+
+function switchView(viewName) {
+  state.activeView = viewName;
+  document.querySelectorAll(".nav-link").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === viewName);
+  });
+  document.querySelectorAll(".view").forEach((sec) => {
+    sec.hidden = sec.id !== `view-${viewName}`;
+  });
+  hideAutocomplete();
+  syncHeaderChrome();
+
+  if (viewName === "library" && state.documents.length === 0) {
+    loadLibrary();
+  }
+  if (viewName === "lab" && !state.labLoaded) {
+    state.labLoaded = true;
+    loadLabStats();
+    runTrieTrace();
+    runTermLookup();
+    runLevMatrix();
+  }
+  if (viewName === "tests" && !state.testsLoaded) {
+    state.testsLoaded = true;
+    runStandardTests();
+  }
+}
+
+function resetSearchHome() {
+  state.inResultsMode = false;
+  state.lastSearchData = null;
+  state.selectedSerpCategory = "All";
+  state.activeTerms = [];
+
+  document.getElementById("homeSearchInput").value = "";
+  document.getElementById("headerSearchInput").value = "";
+  document.getElementById("homeClearBtn").hidden = true;
+  document.getElementById("headerClearBtn").hidden = true;
+  document.getElementById("homeKbdHint").hidden = false;
+
+  document.getElementById("searchHome").hidden = false;
+  document.getElementById("searchResultsPage").hidden = true;
+  hideAutocomplete();
+  switchView("search");
+  document.getElementById("homeSearchInput").focus();
+}
+
+function jumpToLabTerm(term) {
+  switchView("lab");
+  document.querySelectorAll(".lab-subtab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.lab === "index");
+  });
+  document.querySelectorAll(".lab-panel").forEach((panel) => {
+    panel.hidden = panel.id !== "lab-index";
+  });
+  document.getElementById("termInput").value = term;
+  runTermLookup();
+}
+
