@@ -603,3 +603,498 @@ function renderKnowledgeSidebar(results, data) {
   });
 }
 
+/* ==================== Document Reader Modal ==================== */
+async function openDocumentModal(docId, highlightList = []) {
+  const modal = document.getElementById("docModal");
+  try {
+    const doc = await apiGet(`/api/document?id=${docId}`);
+    state.currentModalText = `${doc.title}\n\n${doc.body}`;
+
+    const readMin = Math.max(1, Math.round(doc.word_count / 200));
+    document.getElementById("modalCategory").textContent = doc.category;
+    document.getElementById("modalFilename").textContent = doc.filename;
+    document.getElementById("modalWords").textContent = `${doc.word_count} words · ${readMin} min read`;
+    document.getElementById("modalTitle").innerHTML = highlightTerms(doc.title, highlightList);
+    document.getElementById("modalCopyBtn").textContent = "Copy";
+
+    const paragraphs = doc.body
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => `<p>${highlightTerms(p, highlightList)}</p>`)
+      .join("");
+    document.getElementById("modalBody").innerHTML = paragraphs;
+
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function closeDocumentModal() {
+  document.getElementById("docModal").hidden = true;
+  document.body.style.overflow = "";
+}
+
+/* ==================== Library View ==================== */
+async function loadLibrary() {
+  const data = await apiGet("/api/documents");
+  state.documents = data.documents || [];
+  renderLibraryFilters();
+  renderLibraryGrid();
+}
+
+function renderLibraryFilters() {
+  const categories = ["All", ...new Set(state.documents.map((d) => d.category))];
+  const wrap = document.getElementById("categoryFilters");
+  wrap.innerHTML = categories
+    .map(
+      (cat) =>
+        `<button class="filter-pill ${
+          cat === state.selectedCategory ? "active" : ""
+        }" data-cat="${escapeHtml(cat)}" type="button">${escapeHtml(cat)}</button>`
+    )
+    .join("");
+
+  wrap.querySelectorAll(".filter-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedCategory = btn.dataset.cat;
+      renderLibraryFilters();
+      renderLibraryGrid();
+    });
+  });
+}
+
+function renderLibraryGrid() {
+  const filtered =
+    state.selectedCategory === "All"
+      ? state.documents
+      : state.documents.filter((d) => d.category === state.selectedCategory);
+
+  const grid = document.getElementById("libraryGrid");
+  grid.innerHTML = filtered
+    .map(
+      (doc) => `
+      <button class="doc-card" data-doc-id="${doc.doc_id}" type="button">
+        <div>
+          <span class="badge">${escapeHtml(doc.category)}</span>
+          <div class="doc-card-title">${escapeHtml(doc.title)}</div>
+        </div>
+        <div class="doc-card-foot">
+          <span class="mono">${escapeHtml(doc.filename)}</span>
+          <span>${doc.word_count} w</span>
+        </div>
+      </button>`
+    )
+    .join("");
+
+  grid.querySelectorAll(".doc-card").forEach((btn) => {
+    btn.addEventListener("click", () => openDocumentModal(Number(btn.dataset.docId), []));
+  });
+}
+
+/* ==================== Algorithm Lab ==================== */
+async function loadLabStats() {
+  const stats = await apiGet("/api/stats");
+  const pt = stats.hash_tables.postings_table;
+  document.getElementById("hashHealthGrid").innerHTML = `
+    <div class="health-tile">
+      <span class="health-label">HashTable Capacity</span>
+      <span class="health-value">${pt.capacity}</span>
+    </div>
+    <div class="health-tile">
+      <span class="health-label">Load Factor</span>
+      <span class="health-value">${pt.load_factor}</span>
+    </div>
+    <div class="health-tile">
+      <span class="health-label">Collisions (Chained)</span>
+      <span class="health-value">${pt.collisions}</span>
+    </div>
+    <div class="health-tile">
+      <span class="health-label">Max Chain Length</span>
+      <span class="health-value">${pt.max_chain_length}</span>
+    </div>
+    <div class="health-tile">
+      <span class="health-label">Trie Total Nodes</span>
+      <span class="health-value">${stats.trie_nodes.toLocaleString()}</span>
+    </div>
+  `;
+}
+
+async function runTrieTrace() {
+  const prefix = document.getElementById("trieInput").value.trim();
+  const out = document.getElementById("trieOutput");
+  if (!prefix) {
+    out.innerHTML = `<p class="muted">Enter a prefix to trace its Trie path.</p>`;
+    return;
+  }
+
+  const data = await apiGet(`/api/inspect/trie?prefix=${encodeURIComponent(prefix)}`);
+  const pathHtml = (data.steps || [])
+    .map((step) => {
+      const cls = step.found ? "trie-node" : "trie-node missing";
+      const sub = step.found
+        ? step.is_end
+          ? `end (${step.frequency})`
+          : `${step.available_branches.length} edges`
+        : "miss";
+      return `
+        <span class="trie-arrow">&rarr;</span>
+        <div class="${cls}" title="Next branches: ${escapeHtml(step.available_branches.join(", "))}">
+          <span class="trie-char">${escapeHtml(step.char)}</span>
+          <span class="trie-sub">${sub}</span>
+        </div>`;
+    })
+    .join("");
+
+  const pills = (data.suggestions || [])
+    .map(
+      (s) =>
+        `<span class="suggestion-pill">${escapeHtml(s.word)} <span class="pill-count">${s.frequency}</span></span>`
+    )
+    .join("");
+
+  out.innerHTML = `
+    <div class="trie-path">
+      <div class="trie-node">
+        <span class="trie-char">&empty;</span>
+        <span class="trie-sub">root</span>
+      </div>
+      ${pathHtml}
+    </div>
+    <p class="summary-line">
+      ${
+        data.found
+          ? `Completions for <code>${escapeHtml(data.prefix)}</code> (${data.suggestions.length} shown, sorted by frequency):`
+          : `No word in the Trie starts with <code>${escapeHtml(data.prefix)}</code>.`
+      }
+    </p>
+    <div class="suggestion-pills">${pills}</div>
+  `;
+}
+
+async function runTermLookup() {
+  const term = document.getElementById("termInput").value.trim();
+  const out = document.getElementById("termOutput");
+  if (!term) {
+    out.innerHTML = `<p class="muted">Enter a term to inspect its posting list.</p>`;
+    return;
+  }
+
+  const data = await apiGet(`/api/inspect/term?term=${encodeURIComponent(term)}`);
+  if (!data.found) {
+    const hints = (data.suggestions || [])
+      .map((s) => `<span class="suggestion-pill">${escapeHtml(s.word)} (d=${s.distance})</span>`)
+      .join(" ");
+    out.innerHTML = `
+      <p class="summary-line"><code>${escapeHtml(data.term)}</code> was not found in the inverted index.</p>
+      ${hints ? `<div class="suggestion-pills">${hints}</div>` : ""}
+    `;
+    return;
+  }
+
+  const rows = (data.postings || [])
+    .map(
+      (p) => `
+      <tr>
+        <td class="mono">${escapeHtml(p.filename)}</td>
+        <td>${escapeHtml(p.title)}</td>
+        <td class="mono">${p.term_freq}</td>
+        <td>${p.title_match ? "Yes" : "No"}</td>
+        <td class="mono">[${p.positions.join(", ")}]</td>
+      </tr>`
+    )
+    .join("");
+
+  out.innerHTML = `
+    <p class="summary-line">
+      Term <code>${escapeHtml(data.term)}</code> &middot;
+      Global frequency: <strong>${data.global_frequency}</strong> &middot;
+      Doc frequency: <strong>${data.doc_frequency}</strong> &middot;
+      Smoothed IDF: <strong>${data.idf}</strong>
+    </p>
+    <div style="overflow-x:auto">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Document</th>
+            <th>Title</th>
+            <th>Count</th>
+            <th>In Title</th>
+            <th>Token Positions</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function runLevMatrix() {
+  const a = document.getElementById("levSource").value.trim();
+  const b = document.getElementById("levTarget").value.trim();
+  const out = document.getElementById("levOutput");
+  if (!a && !b) {
+    out.innerHTML = `<p class="muted">Enter two words to compute their DP table.</p>`;
+    return;
+  }
+
+  const data = await apiGet(
+    `/api/inspect/edit-distance?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`
+  );
+  const pathSet = new Set((data.path || []).map(([r, c]) => `${r},${c}`));
+  const m = data.source.length;
+  const n = data.target.length;
+
+  let headerCols = `<th></th><th>&empty;</th>`;
+  for (let j = 0; j < n; j++) headerCols += `<th>${escapeHtml(data.target[j])}</th>`;
+
+  let bodyRows = "";
+  for (let i = 0; i <= m; i++) {
+    const rowLabel = i === 0 ? "&empty;" : escapeHtml(data.source[i - 1]);
+    let cells = `<th>${rowLabel}</th>`;
+    for (let j = 0; j <= n; j++) {
+      let cls = "";
+      if (i === m && j === n) cls = "final-cell";
+      else if (pathSet.has(`${i},${j}`)) cls = "on-path";
+      cells += `<td class="${cls}">${data.matrix[i][j]}</td>`;
+    }
+    bodyRows += `<tr>${cells}</tr>`;
+  }
+
+  out.innerHTML = `
+    <p class="summary-line">
+      Levenshtein distance between <code>${escapeHtml(data.source)}</code> and
+      <code>${escapeHtml(data.target)}</code> is <strong>${data.distance}</strong>.
+    </p>
+    <div class="matrix-scroll">
+      <table class="dp-table">
+        <thead><tr>${headerCols}</tr></thead>
+        <tbody>${bodyRows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+/* ==================== Standard Test Cases ==================== */
+async function runStandardTests() {
+  const summary = document.getElementById("testsSummary");
+  const out = document.getElementById("testsOutput");
+  summary.innerHTML = `<div class="summary-banner pass">Running checks against dataset/STANDARD_TEST_CASES.md...</div>`;
+
+  const data = await apiGet("/api/tests");
+  summary.innerHTML = `
+    <div class="summary-banner ${data.all_passed ? "pass" : "fail"}">
+      <span>${data.all_passed ? "All standard test cases passed" : "Some checks did not match"}</span>
+      <span class="mono">${data.passed} / ${data.total}</span>
+    </div>
+  `;
+
+  const searchRows = data.search
+    .map((r) => {
+      const shortTop = r.actual_top
+        .map(
+          (f) => `<span class="badge mono" title="${escapeHtml(f)}">${escapeHtml(f.slice(0, 5))}</span>`
+        )
+        .join(" ");
+      return `
+      <tr>
+        <td><button class="link-btn" data-try-search="${escapeHtml(r.query)}" type="button">${escapeHtml(r.query)}</button></td>
+        <td class="mono">${escapeHtml(r.expected_top1)}</td>
+        <td class="mono">${escapeHtml(r.actual_top1 || "—")}</td>
+        <td>${shortTop}</td>
+        <td><span class="status-pill ${r.passed ? "pass" : "fail"}">${r.passed ? "PASS" : "FAIL"}</span></td>
+      </tr>`;
+    })
+    .join("");
+
+  const acRows = data.autocomplete
+    .map(
+      (r) => `
+      <tr>
+        <td class="mono">${escapeHtml(r.prefix)}</td>
+        <td class="mono">${escapeHtml(r.expected.join(", "))}</td>
+        <td class="mono">${escapeHtml(r.actual.slice(0, 6).join(", "))}</td>
+        <td><span class="status-pill ${r.passed ? "pass" : "fail"}">${r.passed ? "PASS" : "FAIL"}</span></td>
+      </tr>`
+    )
+    .join("");
+
+  const spellRows = data.autocorrect
+    .map(
+      (r) => `
+      <tr>
+        <td><button class="link-btn" data-try-search="${escapeHtml(r.input)}" type="button">${escapeHtml(r.input)}</button></td>
+        <td class="mono">${escapeHtml(r.expected)}</td>
+        <td class="mono">${escapeHtml(r.actual || "—")}</td>
+        <td class="mono">${r.actual_distance ?? "—"} (exp ${r.expected_distance})</td>
+        <td><span class="status-pill ${r.passed ? "pass" : "fail"}">${r.passed ? "PASS" : "FAIL"}</span></td>
+      </tr>`
+    )
+    .join("");
+
+  out.innerHTML = `
+    <div class="card test-card">
+      <h3>1. Search &amp; Ranking (TF-IDF)</h3>
+      <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead><tr><th>Query</th><th>Expected #1</th><th>Actual #1</th><th>Top 3</th><th>Status</th></tr></thead>
+          <tbody>${searchRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card test-card">
+      <h3>2. Autocomplete (Trie Prefix Tree)</h3>
+      <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead><tr><th>Prefix</th><th>Expected Words</th><th>Actual Suggestions</th><th>Status</th></tr></thead>
+          <tbody>${acRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card test-card">
+      <h3>3. Autocorrect (Levenshtein Edit Distance)</h3>
+      <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead><tr><th>Typo</th><th>Expected</th><th>Actual #1</th><th>Distance</th><th>Status</th></tr></thead>
+          <tbody>${spellRows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  out.querySelectorAll("[data-try-search]").forEach((btn) => {
+    btn.addEventListener("click", () => executeSearch(btn.dataset.trySearch));
+  });
+}
+
+/* ==================== Event Wiring ==================== */
+function bindEvents() {
+  document.getElementById("brandHome").addEventListener("click", resetSearchHome);
+
+  document.querySelectorAll(".nav-link").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  document.querySelectorAll("[data-jump-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.jumpView));
+  });
+
+  bindSearchInput("homeSearchInput", "homeClearBtn", "home", "homeKbdHint");
+  bindSearchInput("headerSearchInput", "headerClearBtn", "header");
+
+  document.getElementById("homeSearchForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    executeSearch(document.getElementById("homeSearchInput").value);
+  });
+
+  document.getElementById("headerSearchForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    executeSearch(document.getElementById("headerSearchInput").value);
+  });
+
+  document.querySelectorAll(".query-chip[data-query]").forEach((btn) => {
+    btn.addEventListener("click", () => executeSearch(btn.dataset.query));
+  });
+
+  // Global "/" shortcut to focus search bar
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    const inField = tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable;
+    if (e.key === "/" && !inField && document.getElementById("docModal").hidden) {
+      e.preventDefault();
+      if (state.activeView === "search" && !state.inResultsMode) {
+        document.getElementById("homeSearchInput").focus();
+      } else {
+        syncHeaderChrome();
+        const headerInput = document.getElementById("headerSearchInput");
+        headerInput.focus();
+        headerInput.select();
+      }
+    }
+    if (e.key === "Escape" && !document.getElementById("docModal").hidden) {
+      closeDocumentModal();
+    }
+  });
+
+  // Lab sub-tabs
+  document.querySelectorAll(".lab-subtab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.lab;
+      document.querySelectorAll(".lab-subtab").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".lab-panel").forEach((panel) => {
+        panel.hidden = panel.id !== `lab-${target}`;
+      });
+    });
+  });
+
+  document.getElementById("trieRunBtn").addEventListener("click", runTrieTrace);
+  document.getElementById("trieInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") runTrieTrace();
+  });
+  document.querySelectorAll("[data-trie]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("trieInput").value = btn.dataset.trie;
+      runTrieTrace();
+    });
+  });
+
+  document.getElementById("termRunBtn").addEventListener("click", runTermLookup);
+  document.getElementById("termInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") runTermLookup();
+  });
+  document.querySelectorAll("[data-term]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("termInput").value = btn.dataset.term;
+      runTermLookup();
+    });
+  });
+
+  document.getElementById("levRunBtn").addEventListener("click", runLevMatrix);
+  document.getElementById("levSource").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") runLevMatrix();
+  });
+  document.getElementById("levTarget").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") runLevMatrix();
+  });
+  document.querySelectorAll("[data-leva]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("levSource").value = btn.dataset.leva;
+      document.getElementById("levTarget").value = btn.dataset.levb;
+      runLevMatrix();
+    });
+  });
+
+  document.getElementById("rerunTestsBtn").addEventListener("click", runStandardTests);
+
+  // Modal controls
+  document.getElementById("modalClose").addEventListener("click", closeDocumentModal);
+  document.getElementById("docModal").addEventListener("click", (e) => {
+    if (e.target.id === "docModal") closeDocumentModal();
+  });
+  document.getElementById("modalCopyBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("modalCopyBtn");
+    try {
+      await navigator.clipboard.writeText(state.currentModalText);
+      btn.textContent = "Copied!";
+      setTimeout(() => {
+        btn.textContent = "Copy";
+      }, 1500);
+    } catch (err) {
+      btn.textContent = "Copy failed";
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initTheme();
+  syncHeaderChrome();
+  bindEvents();
+  loadStats();
+  document.getElementById("homeSearchInput").focus();
+});
+
+
