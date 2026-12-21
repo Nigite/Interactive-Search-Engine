@@ -147,5 +147,158 @@ function jumpToLabTerm(term) {
   runTermLookup();
 }
 
+/* STATS */
 
+async function loadStats() {
+  try {
+    const stats = await apiGet("/api/stats");
+    document.getElementById("statDocs").textContent = stats.documents.toLocaleString();
+    document.getElementById("statTokens").textContent = stats.total_tokens.toLocaleString();
+    document.getElementById("statVocab").textContent = stats.unique_tokens.toLocaleString();
+    document.getElementById("statBuild").textContent = `${stats.build_time_ms} ms`;
+  } catch (err) {
+    console.error(err);
+  }O
+
+/* AUTOCOMPLETE */
+
+function hideAutocomplete() {
+  ["homeAutocomplete", "headerAutocomplete"].forEach((id) => {
+    const panel = document.getElementById(id);
+    if (panel) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+    }
+  });
+  document.getElementById("homeSearchInput").setAttribute("aria-expanded", "false");
+  document.getElementById("headerSearchInput").setAttribute("aria-expanded", "false");
+  state.acTarget = null;
+  state.acIndex = -1;
+  state.acItems = [];
+}
+
+function renderAutocomplete(target, data) {
+  const panelId = target === "home" ? "homeAutocomplete" : "headerAutocomplete";
+  const inputId = target === "home" ? "homeSearchInput" : "headerSearchInput";
+  const panel = document.getElementById(panelId);
+  const suggestions = data.suggestions || [];
+
+  state.acTarget = target;
+  state.acItems = suggestions;
+  state.acContext = data.context || "";
+  state.acIndex = -1;
+
+  if (suggestions.length === 0) {
+    hideAutocomplete();
+    return;
+  }
+
+  const prefix = data.prefix || "";
+  const itemsHtml = suggestions
+    .map((item, idx) => {
+      const word = item.word;
+      const typed = escapeHtml(word.slice(0, prefix.length));
+      const rest = escapeHtml(word.slice(prefix.length));
+      return `
+        <li class="ac-item" role="option" data-index="${idx}">
+          <span class="ac-item-left">
+            <span class="ac-item-icon">${SEARCH_ICON_SVG}</span>
+            <span><span class="ac-typed">${typed}</span><span class="ac-rest">${rest}</span></span>
+          </span>
+          <span class="ac-freq">${item.frequency} ${item.frequency === 1 ? "hit" : "hits"}</span>
+        </li>`;
+    })
+    .join("");
+
+  panel.innerHTML = `
+    <ul class="ac-list">${itemsHtml}</ul>
+    <div class="ac-footer">
+      <span>Trie prefix match</span>
+      <span>&uarr;&darr; navigate &middot; Enter search &middot; Esc close</span>
+    </div>`;
+  panel.hidden = false;
+  document.getElementById(inputId).setAttribute("aria-expanded", "true");
+
+  panel.querySelectorAll(".ac-item").forEach((li) => {
+    li.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      applySuggestion(Number(li.dataset.index));
+    });
+  });
+}
+
+function applySuggestion(index) {
+  const item = state.acItems[index];
+  if (!item) return;
+  const fullQuery = state.acContext ? `${state.acContext} ${item.word}` : item.word;
+  hideAutocomplete();
+  executeSearch(fullQuery);
+}
+
+function updateActiveSuggestion() {
+  if (!state.acTarget) return;
+  const panelId = state.acTarget === "home" ? "homeAutocomplete" : "headerAutocomplete";
+  document.querySelectorAll(`#${panelId} .ac-item`).forEach((node, idx) => {
+    node.classList.toggle("selected", idx === state.acIndex);
+  });
+}
+
+function bindSearchInput(inputId, clearId, targetName, kbdHintId = null) {
+  const input = document.getElementById(inputId);
+  const clearBtn = document.getElementById(clearId);
+  const kbdHint = kbdHintId ? document.getElementById(kbdHintId) : null;
+
+  input.addEventListener("input", () => {
+    const val = input.value;
+    clearBtn.hidden = val.length === 0;
+    if (kbdHint) kbdHint.hidden = val.length > 0;
+    clearTimeout(state.acTimer);
+
+    if (!val.trim() || val.endsWith(" ")) {
+      hideAutocomplete();
+      return;
+    }
+
+    state.acTimer = setTimeout(async () => {
+      try {
+        const data = await apiGet(`/api/autocomplete?q=${encodeURIComponent(val)}&limit=8`);
+        if (document.activeElement === input) {
+          renderAutocomplete(targetName, data);
+        }
+      } catch (err) {
+        hideAutocomplete();
+      }
+    }, 80);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (state.acTarget !== targetName || state.acItems.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      state.acIndex = (state.acIndex + 1) % state.acItems.length;
+      updateActiveSuggestion();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      state.acIndex = state.acIndex <= 0 ? state.acItems.length - 1 : state.acIndex - 1;
+      updateActiveSuggestion();
+    } else if (e.key === "Escape") {
+      hideAutocomplete();
+    } else if ((e.key === "Tab" || e.key === "Enter") && state.acIndex >= 0) {
+      e.preventDefault();
+      applySuggestion(state.acIndex);
+    }
+  });
+
+  input.addEventListener("blur", () => {
+    setTimeout(hideAutocomplete, 120);
+  });
+
+  clearBtn.addEventListener("click", () => {
+    input.value = "";
+    clearBtn.hidden = true;
+    if (kbdHint) kbdHint.hidden = false;
+    hideAutocomplete();
+    input.focus();
+  });
+}
 
