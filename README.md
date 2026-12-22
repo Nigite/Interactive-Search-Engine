@@ -39,7 +39,7 @@ Every core data structure and ranking algorithm in `engine/` is implemented from
 Requires **Python 3.10+** (no third-party packages needed):
 
 ```bash
-git clone [https://github.com/Nigite/Interactive-Search-Engine.git](https://github.com/Nigite/Interactive-Search-Engine.git)
+git clone https://github.com/Nigite/Interactive-Search-Engine.git
 cd Interactive-Search-Engine
 python app.py
 ```
