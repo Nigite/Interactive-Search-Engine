@@ -2,6 +2,8 @@
 
 **SiftLab** is a lightweight, zero-dependency document search engine built from scratch in pure Python, HTML, CSS, and JavaScript. Designed around transparency, it pairs a responsive search interface with an interactive **Algorithm Lab** so you can inspect the exact hash buckets, prefix trie paths, edit-distance matrices, and TF-IDF math behind every query.
 
+## Document: https://drive.google.com/drive/folders/1Dv6BoxBlOOc6rxEAJRLQ7Fp_7iCYlQmH?usp=sharing
+
 ---
 
 ## Highlights
@@ -24,7 +26,7 @@ Every core data structure and ranking algorithm in `engine/` is implemented from
 | **Inverted Index** | `engine/inverted_index.py` | Maps normalized tokens to `Posting` lists storing document IDs, term frequencies, title counts, and exact token positions. |
 | **Prefix Trie** | `engine/trie.py` | Character-edge prefix tree with iterative DFS completion gathering ($O(L)$ prefix traversal). |
 | **Autocorrect** | `engine/autocorrect.py` | Rolling-row Wagner–Fischer **Levenshtein DP** in $O(\min(m, n))$ space with length-difference pruning (`\|len(a) - len(b)\| <= max_distance`). |
-| **TF-IDF Ranker** | `engine/ranker.py` | Combines $\text{TF} \times \text{IDF}$ with a `+0.05 * idf` title bonus, retaining Top-$K$ documents via a binary **`MinHeap`** ($O(n \log k)$) and ordering ties via stable **`merge_sort`** ($O(n \log n)$). |
+| **TF-IDF Ranker** | `engine/ranker.py` | Combines $\text{TF} \times \text{IDF}$ with a `+0.05 * idf` title bonus, retaining Top-$K$ documents via a binary **`MinHeap`** O(n \log k) and ordering ties via stable **`merge_sort`** O(n \log n). |
 | **Tokenizer & Snippets** | `engine/tokenizer.py` | ASCII alphanumeric scanner and sliding-window excerpt generator centered on peak query-term density. |
 
 ---
